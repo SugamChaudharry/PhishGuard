@@ -1,0 +1,19 @@
+{
+  "sources": {
+    "openphish_20261201T132210Z.txt": {
+      "before": 300,
+      "class": 1
+    },
+    "openphish_20261201T132237Z.txt": {
+      "before": 300,
+      "class": 1
+    },
+    "safe_seed_20261201T132237Z.txt": {
+      "before": 96,
+      "class": 0
+    }
+  },
+  "rows": 396,
+  "phishing": 300,
+  "safe": 96
+}

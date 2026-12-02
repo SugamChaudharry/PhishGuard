@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main id="popup" data-state="idle">
+      <header class="topbar">
+        <div class="brand-mark" aria-hidden="true">PG</div>
+        <div class="brand-copy">
+          <h1>PhishGuard</h1>
+          <p>Website safety check</p>
+        </div>
+        <span class="privacy-chip"><span class="privacy-dot"></span>On-device</span>
+      </header>
+
+      <section class="site-card" aria-label="Current page">
+        <p class="eyebrow">CURRENT PAGE</p>
+        <p id="host" class="host">Loading page...</p>
+      </section>
+
+      <section class="verdict-card" aria-live="polite" aria-atomic="true">
+        <div id="verdict-icon" class="verdict-icon" aria-hidden="true">?</div>
+        <div class="verdict-copy">
+          <p id="verdict" class="verdict-title">Waiting for analysis</p>
+          <p id="verdict-detail" class="verdict-detail">Open a website to check its URL.</p>
+        </div>
+      </section>
+
+      <section class="score-section" aria-labelledby="score-heading">
+        <div class="section-heading">
+          <h2 id="score-heading">Risk score</h2>
+          <span id="score" class="score-value">--</span>
+        </div>
+        <div
+          class="score-track"
+          role="progressbar"
+          aria-label="Risk score"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span id="score-fill" class="score-fill"></span>
+        </div>
+        <p id="score-note" class="score-note">Lower scores indicate fewer warning signals.</p>
+      </section>
+
+      <section class="signals-section" aria-labelledby="signals-heading">
+        <h2 id="signals-heading">Signals found</h2>
+        <ul id="reasons">
+          <li class="empty-reason">Analysis results will appear here.</li>
+        </ul>
+      </section>
+
+      <footer><span class="footer-dot" aria-hidden="true"></span>Analyzed locally. Your URL isn't sent to a server.</footer>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

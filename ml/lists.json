@@ -1,0 +1,6 @@
+{
+  "suspicious_tlds": ["zip","top","xyz","tk","ml","ga","cf","gq","click","country","stream","download","review","kim","work","party","racing","date","faith","win","loan","men"],
+  "keywords": ["login","verify","secure","account","update","bank","confirm","signin","password","wallet","upi","otp","paypal","webscr","billing","payment","ebay","apple","microsoft"],
+  "brands": ["google","amazon","paypal","apple","microsoft","facebook","instagram","netflix","bankofamerica","chase","dropbox","steam","whatsapp","yahoo"],
+  "shorteners": ["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","buff.ly","cutt.ly","rebrand.ly","rb.gy"]
+}
