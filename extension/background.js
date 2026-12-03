@@ -1,18 +1,32 @@
 import {extractFeatures} from "./features.js";
 import {loadModel, score, verdict} from "./model.js";
+import {isTrustedHost} from "./site-preferences.js";
 
 const ALLOWLIST_URL = chrome.runtime.getURL("allowlist.json");
+const TRANCO_DOMAINS_URL = chrome.runtime.getURL("tranco_domains.txt");
 let allowlist;
+let trancoDomains;
 
 async function getAllowlist() {
   if (allowlist) return allowlist;
   const response = await fetch(ALLOWLIST_URL);
+  if (!response.ok) throw new Error("Allowlist could not be loaded");
   allowlist = await response.json();
   return allowlist;
 }
 
+async function getTrancoDomains() {
+  if (trancoDomains) return trancoDomains;
+  const response = await fetch(TRANCO_DOMAINS_URL);
+  if (!response.ok) throw new Error("Tranco domain list could not be loaded");
+  const contents = await response.text();
+  trancoDomains = new Set(contents.split(/\r?\n/).filter(Boolean));
+  if (trancoDomains.size === 0) throw new Error("Tranco domain list is empty");
+  return trancoDomains;
+}
+
 function registeredDomain(host) {
-  const labels = host.replace(/\.$/, "").split(".");
+  const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   return labels.length >= 2 ? labels.slice(-2).join(".") : host;
 }
 
@@ -34,12 +48,15 @@ async function analyze(tabId, url) {
   try {
     const parsed = new URL(url);
     const allowed = await getAllowlist();
+    const {trustedHosts} = await chrome.storage.local.get("trustedHosts");
     const domain = registeredDomain(parsed.hostname);
-    if (allowed.domains.includes(domain)) {
+    if (isTrustedHost(parsed.hostname, trustedHosts)) {
+      result = {url, score: 0, verdict: "safe", trusted: true, topReasons: ["Trusted by you on this device"]};
+    } else if (allowed.domains.includes(domain)) {
       result = {url, score: 0, verdict: "safe", topReasons: ["Known allowlist domain"]};
     } else {
       const model = await loadModel();
-      const features = extractFeatures(url);
+      const features = extractFeatures(url, await getTrancoDomains());
       const value = score(features, model);
       result = {url, score:value, verdict:verdict(value, model), topReasons:reasons(url, features)};
     }
@@ -68,3 +85,11 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url) analyze(tabId, changeInfo.url).catch(()=>{});
 });
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(`tab_${tabId}`));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.trustedHosts) return;
+  chrome.tabs.query({}).then(tabs => Promise.all(tabs
+    .filter(tab => typeof tab.id === "number" && typeof tab.url === "string")
+    .map(tab => analyze(tab.id, tab.url)
+      .catch(error => console.error("Could not refresh PhishGuard analysis", error)))))
+    .catch(error => console.error("Could not refresh PhishGuard tabs", error));
+});

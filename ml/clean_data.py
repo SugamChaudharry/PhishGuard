@@ -9,7 +9,21 @@ import tldextract
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
+EXTENSION = ROOT / "extension"
 PROCESSED.mkdir(parents=True, exist_ok=True)
+TRANCO_LIMIT = 100_000
+SAFE_PATHS = (
+    "/",
+    "/about",
+    "/help",
+    "/search?q=home",
+    "/products/item-12345",
+    "/category/home/garden",
+    "/search?q=books&page=2",
+    "/store/category/item",
+    "/account",
+    "/login",
+)
 
 rows = []
 stats = {}
@@ -45,7 +59,9 @@ for path in sorted(RAW.glob("safe_seed_*.txt")):
     stats[path.name] = {"before":before, "class":0}
     rows.extend(values)
 
-for path in sorted(RAW.glob("tranco_*.csv.zip")):
+tranco_domains = set()
+tranco_archives = sorted(RAW.glob("tranco_*.csv.zip"))
+for path in tranco_archives[-1:]:
     before = 0
     with zipfile.ZipFile(path) as archive:
         names = [name for name in archive.namelist() if name.endswith(".csv")]
@@ -59,11 +75,21 @@ for path in sorted(RAW.glob("tranco_*.csv.zip")):
                 if not item:
                     continue
                 before += 1
-                domain = item[-1].strip().lower()
+                domain = item[-1].strip().lower().rstrip(".")
                 if domain:
-                    for url in (f"https://{domain}", f"https://www.{domain}", f"https://{domain}/"):
-                        rows.append((url, 0))
-    stats[path.name] = {"before":before, "class":0}
+                    tranco_domains.add(domain)
+                    for host in (domain, f"www.{domain}"):
+                        for safe_path in SAFE_PATHS:
+                            rows.append((f"https://{host}{safe_path}", 0))
+                if before >= TRANCO_LIMIT:
+                    break
+    stats[path.name] = {"before":before, "class":0, "domain_limit":TRANCO_LIMIT}
+
+if not tranco_domains:
+    raise SystemExit("Tranco domains are missing; run collect_data.py before clean_data.py")
+
+domain_list = EXTENSION / "tranco_domains.txt"
+domain_list.write_text("\n".join(sorted(tranco_domains)) + "\n", encoding="utf-8")
 
 clean = []
 labels_by_url = {}

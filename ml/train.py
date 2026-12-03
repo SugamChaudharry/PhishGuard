@@ -38,23 +38,32 @@ model = Pipeline([
 model.fit(X_train, y_train)
 scores = model.predict_proba(X_val)[:, 1]
 
-thresholds = np.linspace(0, 1, 1001)
-fpr = []
-recall = []
-for threshold in thresholds:
-    predicted = scores >= threshold
-    negatives = y_val == 0
-    positives = y_val == 1
-    fpr.append(predicted[negatives].mean() if negatives.any() else 0)
-    recall.append(predicted[positives].mean() if positives.any() else 0)
-eligible = [(recall[i], 1-threshold, threshold) for i, threshold in enumerate(thresholds) if fpr[i] <= 0.01]
-red = max(eligible)[2] if eligible else 0.99
-yellow = float(np.quantile(scores, 0.90))
-yellow = min(yellow, red)
+negative_scores = scores[y_val == 0]
+positive_scores = scores[y_val == 1]
+if not len(negative_scores) or not len(positive_scores):
+    raise SystemExit("Validation split must include both classes")
+
+false_positive_rate_limit = 0.0001
+allowed_false_positives = int(false_positive_rate_limit * len(negative_scores))
+ordered_negative_scores = np.sort(negative_scores)
+cutoff_index = len(ordered_negative_scores) - allowed_false_positives - 1
+red = float(np.nextafter(ordered_negative_scores[cutoff_index], 1.0))
+
+if len(negative_scores) and len(positive_scores) and negative_scores.max() < positive_scores.min():
+    gap = positive_scores.min() - negative_scores.max()
+    yellow = float(negative_scores.max() + gap / 3)
+    red = float(negative_scores.max() + 2 * gap / 3)
+else:
+    yellow = float(np.quantile(negative_scores, 0.99)) if len(negative_scores) else red
+    yellow = min(yellow, red)
 
 joblib.dump(model, ARTIFACTS / "logistic.joblib")
 (ARTIFACTS / "thresholds.json").write_text(json.dumps({
     "yellow": yellow,
     "red": red,
 }, indent=2), encoding="utf-8")
-print(json.dumps({"yellow":yellow,"red":red,"val_fpr_limit":0.01}, indent=2))
+print(json.dumps({
+    "yellow":yellow,
+    "red":red,
+    "red_false_positive_rate_limit":false_positive_rate_limit,
+}, indent=2))

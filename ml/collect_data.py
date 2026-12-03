@@ -48,7 +48,7 @@ except Exception as exc:
     print(f"openphish: download failed: {exc}")
 
 try:
-    response = fetch("https://data.tranco-list.eu/top-1m.csv.zip")
+    response = fetch("https://tranco-list.eu/top-1m.csv.zip")
     path = RAW / f"tranco_{STAMP}.csv.zip"
     path.write_bytes(response.content)
     print(f"tranco: saved archive to {path}")

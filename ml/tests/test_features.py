@@ -1,9 +1,21 @@
-from ml.features import extract_features, FEATURE_NAMES
+from ml.features import extract_features, FEATURE_NAMES, TRANC0_DOMAINS
 
 
 def test_feature_order_and_length():
     values = extract_features("https://example.com/login")
-    assert len(values) == len(FEATURE_NAMES) == 27
+    assert len(values) == len(FEATURE_NAMES) == 29
+
+
+def test_tranco_domain_feature_matches_registered_domain():
+    domain = next(iter(TRANC0_DOMAINS))
+    assert extract_features(f"https://www.{domain}")[-2] == 1.0
+    assert extract_features("https://unranked.example.test")[-2] == 0.0
+
+
+def test_auth_path_on_ranked_domain_has_context_feature():
+    domain = next(iter(TRANC0_DOMAINS))
+    assert extract_features(f"https://www.{domain}/account")[-1] == 1.0
+    assert extract_features("https://unranked.example.test/account")[-1] == 0.0
 
 
 def test_ip_and_http():

@@ -22,6 +22,7 @@ model = joblib.load(ARTIFACTS / "logistic.joblib")
 thresholds = json.loads((ARTIFACTS / "thresholds.json").read_text())
 scores = model.predict_proba(X_test)[:, 1]
 predicted = scores >= thresholds["red"]
+warnings = scores >= thresholds["yellow"]
 tn, fp, fn, tp = confusion_matrix(y_test, predicted, labels=[0,1]).ravel()
 metrics = {
     "accuracy":float(accuracy_score(y_test,predicted)),
@@ -30,6 +31,9 @@ metrics = {
     "f1":float(f1_score(y_test,predicted,zero_division=0)),
     "roc_auc":float(roc_auc_score(y_test,scores)),
     "false_positive_rate":float(fp/(fp+tn)) if fp+tn else 0.0,
+    "warning_rate":float(warnings.mean()),
+    "warning_false_positive_rate":float(warnings[y_test == 0].mean()) if (y_test == 0).any() else 0.0,
+    "warning_recall":float(warnings[y_test == 1].mean()) if (y_test == 1).any() else 0.0,
     "confusion_matrix":[[int(tn),int(fp)],[int(fn),int(tp)]],
 }
 (ARTIFACTS / "test_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")

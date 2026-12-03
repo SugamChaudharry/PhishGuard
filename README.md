@@ -26,6 +26,10 @@ python ml/make_golden.py
 ```
 
 The ML pipeline does not open or fetch suspicious URLs.
+It uses the top 100,000 Tranco domains as weakly labeled benign examples,
+with a few common URL shapes generated locally, and adds ranked-domain
+membership as a model feature. A popularity ranking is not a safety guarantee;
+it is a risk signal, not an allowlist.
 
 ## Load in Chrome or Edge
 
@@ -34,4 +38,11 @@ The ML pipeline does not open or fetch suspicious URLs.
 3. Choose **Load unpacked** and select `extension/`.
 
 No host permissions or network requests are required.
+
+The extension popup lets you switch between light and dark themes and trust
+the current HTTP(S) hostname on this device. Trusted hostnames are stored
+locally and bypass URL warnings only for that exact hostname; use this only
+for sites you trust. PhishGuard is an early-warning helper, not a guarantee
+that a page is safe. Risk bands are derived from model validation scores,
+not one-off site-specific exceptions.
 

@@ -11,13 +11,18 @@
         <div class="brand-mark" aria-hidden="true">PG</div>
         <div class="brand-copy">
           <h1>PhishGuard</h1>
-          <p>Website safety check</p>
+          <p>Private protection, right here</p>
         </div>
-        <span class="privacy-chip"><span class="privacy-dot"></span>On-device</span>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <span aria-hidden="true">☾</span>
+        </button>
       </header>
 
       <section class="site-card" aria-label="Current page">
-        <p class="eyebrow">CURRENT PAGE</p>
+        <div class="site-heading">
+          <p class="eyebrow">CURRENT SITE</p>
+          <span class="privacy-chip"><span class="privacy-dot"></span>On-device</span>
+        </div>
         <p id="host" class="host">Loading page...</p>
       </section>
 
@@ -31,7 +36,7 @@
 
       <section class="score-section" aria-labelledby="score-heading">
         <div class="section-heading">
-          <h2 id="score-heading">Risk score</h2>
+          <h2 id="score-heading">URL risk score</h2>
           <span id="score" class="score-value">--</span>
         </div>
         <div
@@ -54,6 +59,15 @@
         </ul>
       </section>
 
+      <section class="trust-card" aria-labelledby="trust-heading">
+        <div class="trust-copy">
+          <h2 id="trust-heading">Trust this site</h2>
+          <p id="trust-description">Skip warnings for this exact hostname on this device.</p>
+        </div>
+        <button id="trust-toggle" class="trust-toggle" type="button" disabled>Trust site</button>
+      </section>
+
+      <p id="trust-status" class="trust-status" role="status" aria-live="polite"></p>
       <footer><span class="footer-dot" aria-hidden="true"></span>Analyzed locally. Your URL isn't sent to a server.</footer>
     </main>
     <script type="module" src="popup.js"></script>

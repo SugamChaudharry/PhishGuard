@@ -4,7 +4,8 @@ export const FEATURE_NAMES = [
   "host_hyphen_count","is_suspicious_tld","is_https","suspicious_keyword_host_count",
   "suspicious_keyword_path_count","brand_mismatch_subdomain","brand_mismatch_path",
   "num_slashes","num_params","num_special_chars","digit_ratio","letter_ratio",
-  "has_double_slash_in_path","is_shortener","host_entropy","path_entropy"
+  "has_double_slash_in_path","is_shortener","host_entropy","path_entropy",
+  "is_tranco_domain","tranco_domain_auth_path"
 ];
 
 export const LISTS = {
@@ -78,7 +79,12 @@ function registeredDomain(host) {
   return labels.length >= 2 ? labels.slice(-2).join(".") : host;
 }
 
-export function extractFeatures(input) {
+function isTrancoDomain(host, trancoDomains) {
+  const labels = host.toLowerCase().replace(/\.+$/, "").split(".");
+  return labels.some((_, index) => trancoDomains.has(labels.slice(index).join(".")));
+}
+
+export function extractFeatures(input, trancoDomains = new Set()) {
   const {url, scheme, authority, host, path, query, hasPort} = parseUrl(input);
   const labels = host.split(".").filter(Boolean);
   const ip = isIp(host) ? 1 : 0;
@@ -89,6 +95,7 @@ export function extractFeatures(input) {
   const hostLower = host.toLowerCase(), pathLower = path.toLowerCase();
   const keywordHost = LISTS.keywords.filter(keyword => hostLower.includes(keyword)).length;
   const keywordPath = LISTS.keywords.filter(keyword => pathLower.includes(keyword)).length;
+  const rankedDomain = isTrancoDomain(host, trancoDomains);
   const brandSubdomain = LISTS.brands.some(brand => subdomain.includes(brand) && !registered.includes(brand));
   const brandPath = LISTS.brands.some(brand => pathLower.includes(brand) && !registered.includes(brand));
   const shortener = LISTS.shorteners.some(short => hostLower === short || hostLower.endsWith("." + short));
@@ -112,6 +119,7 @@ export function extractFeatures(input) {
     url.length ? digits / url.length : 0,
     url.length ? letters / url.length : 0,
     path.includes("//") ? 1 : 0, shortener ? 1 : 0,
-    entropy(host), entropy(path)
+    entropy(host), entropy(path), rankedDomain ? 1 : 0,
+    rankedDomain && keywordPath > 0 ? 1 : 0
   ];
 }

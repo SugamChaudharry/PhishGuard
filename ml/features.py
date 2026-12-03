@@ -6,6 +6,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 with (HERE / "lists.json").open(encoding="utf-8") as f:
     LISTS = json.load(f)
+TRANC0_DOMAINS_PATH = HERE.parent / "extension" / "tranco_domains.txt"
+TRANC0_DOMAINS = set(TRANC0_DOMAINS_PATH.read_text(encoding="utf-8").splitlines())
 
 FEATURE_NAMES = [
     "url_length", "host_length", "path_length", "query_length",
@@ -16,7 +18,7 @@ FEATURE_NAMES = [
     "brand_mismatch_path", "num_slashes", "num_params",
     "num_special_chars", "digit_ratio", "letter_ratio",
     "has_double_slash_in_path", "is_shortener", "host_entropy",
-    "path_entropy",
+    "path_entropy", "is_tranco_domain", "tranco_domain_auth_path",
 ]
 
 SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*):\/\/", re.I)
@@ -87,6 +89,11 @@ def registered_domain(host):
     return ".".join(labels[-2:]) if len(labels) >= 2 else host
 
 
+def is_tranco_domain(host):
+    labels = host.lower().rstrip(".").split(".")
+    return any(".".join(labels[index:]) in TRANC0_DOMAINS for index in range(len(labels)))
+
+
 def extract_features(url):
     url, scheme, authority, host, path, query, has_port = parse_url(url)
     labels = [label for label in host.split(".") if label]
@@ -99,6 +106,7 @@ def extract_features(url):
     path_lower = path.lower()
     keyword_host = sum(keyword in host_lower for keyword in LISTS["keywords"])
     keyword_path = sum(keyword in path_lower for keyword in LISTS["keywords"])
+    ranked_domain = is_tranco_domain(host)
     brand_subdomain = any(
         brand in subdomain and not (brand in registered)
         for brand in LISTS["brands"]
@@ -138,4 +146,6 @@ def extract_features(url):
         float(shortener),
         float(entropy(host)),
         float(entropy(path)),
+        float(ranked_domain),
+        float(ranked_domain and keyword_path > 0),
     ]
