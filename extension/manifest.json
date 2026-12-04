@@ -4,7 +4,14 @@
   "version": "0.1.0",
   "description": "Warns you about suspicious websites.",
   "permissions": ["webNavigation", "tabs", "storage"],
-  "background": {"service_worker":"background.js","type":"module"},
-  "action":{"default_popup":"popup/popup.html","default_icon":{"16":"icons/grey16.png"}},
-  "icons":{"16":"icons/grey16.png","48":"icons/grey48.png","128":"icons/grey128.png"}
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": { "16": "icons/grey16.png" }
+  },
+  "icons": {
+    "16": "icons/grey16.png",
+    "48": "icons/grey48.png",
+    "128": "icons/grey128.png"
+  }
 }

@@ -12,6 +12,14 @@
       "before": 300,
       "class": 1
     },
+    "openphish_20261204T075240Z.txt": {
+      "before": 300,
+      "class": 1
+    },
+    "openphish_20261204T075537Z.txt": {
+      "before": 300,
+      "class": 1
+    },
     "safe_seed_20261203T075156Z.txt": {
       "before": 96,
       "class": 0
@@ -24,13 +32,21 @@
       "before": 96,
       "class": 0
     },
-    "tranco_20261203T081615Z.csv.zip": {
+    "safe_seed_20261204T075240Z.txt": {
+      "before": 96,
+      "class": 0
+    },
+    "safe_seed_20261204T075537Z.txt": {
+      "before": 264,
+      "class": 0
+    },
+    "tranco_20261204T075537Z.csv.zip": {
       "before": 100000,
       "class": 0,
       "domain_limit": 100000
     }
   },
-  "rows": 1800348,
-  "phishing": 300,
-  "safe": 1800048
+  "rows": 2000714,
+  "phishing": 600,
+  "safe": 2000114
 }

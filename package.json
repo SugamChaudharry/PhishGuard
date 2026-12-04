@@ -1,6 +1,9 @@
 {
-  "type":"module",
-  "scripts":{
-    "test":"node extension/tests/features.test.js && node extension/tests/model.test.js && node extension/tests/site-preferences.test.js"
+  "type": "module",
+  "scripts": {
+    "test": "node extension/tests/features.test.js && node extension/tests/model.test.js && node extension/tests/site-preferences.test.js"
+  },
+  "dependencies": {
+    "tldts": "^7.6.4"
   }
 }

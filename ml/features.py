@@ -3,22 +3,22 @@ import math
 import re
 from pathlib import Path
 
+import tldextract
+
 HERE = Path(__file__).parent
 with (HERE / "lists.json").open(encoding="utf-8") as f:
     LISTS = json.load(f)
-TRANC0_DOMAINS_PATH = HERE.parent / "extension" / "tranco_domains.txt"
-TRANC0_DOMAINS = set(TRANC0_DOMAINS_PATH.read_text(encoding="utf-8").splitlines())
+TLD_EXTRACT = tldextract.TLDExtract(suffix_list_urls=())
 
 FEATURE_NAMES = [
     "url_length", "host_length", "path_length", "query_length",
-    "is_ip_host", "num_dots_host", "num_subdomains", "has_punycode",
-    "has_at_symbol", "has_port", "host_digit_ratio", "host_hyphen_count",
-    "is_suspicious_tld", "is_https", "suspicious_keyword_host_count",
+    "num_dots_host", "num_subdomains", "has_punycode",
+    "host_digit_ratio", "host_hyphen_count", "is_suspicious_tld",
+    "is_https", "suspicious_keyword_host_count",
     "suspicious_keyword_path_count", "brand_mismatch_subdomain",
     "brand_mismatch_path", "num_slashes", "num_params",
     "num_special_chars", "digit_ratio", "letter_ratio",
-    "has_double_slash_in_path", "is_shortener", "host_entropy",
-    "path_entropy", "is_tranco_domain", "tranco_domain_auth_path",
+    "is_shortener", "host_entropy", "path_entropy",
 ]
 
 SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*):\/\/", re.I)
@@ -64,14 +64,13 @@ def parse_url(url):
             path = remainder
     raw_authority = authority
     hostport = authority.rsplit("@", 1)[-1]
-    has_port = bool(re.search(r":\d+$", hostport))
     if hostport.startswith("["):
         end = hostport.find("]")
         host = hostport[1:end] if end >= 0 else hostport.strip("[]")
     else:
         host = re.sub(r":\d+$", "", hostport)
     host = host.lower().rstrip(".")
-    return url, scheme, raw_authority, host, path, query, has_port
+    return url, scheme, raw_authority, host, path, query
 
 
 def is_ip(host):
@@ -85,28 +84,21 @@ def is_ip(host):
 def registered_domain(host):
     if is_ip(host):
         return host
-    labels = host.split(".")
-    return ".".join(labels[-2:]) if len(labels) >= 2 else host
-
-
-def is_tranco_domain(host):
-    labels = host.lower().rstrip(".").split(".")
-    return any(".".join(labels[index:]) in TRANC0_DOMAINS for index in range(len(labels)))
+    return TLD_EXTRACT(host).top_domain_under_public_suffix or host
 
 
 def extract_features(url):
-    url, scheme, authority, host, path, query, has_port = parse_url(url)
+    url, scheme, _, host, path, query = parse_url(url)
     labels = [label for label in host.split(".") if label]
     ip = 1.0 if is_ip(host) else 0.0
-    num_subdomains = 0 if ip else max(0, len(labels) - 2)
-    tld = labels[-1] if labels else ""
     registered = registered_domain(host)
-    subdomain = ".".join(labels[:-2]) if len(labels) > 2 else ""
+    num_subdomains = 0 if ip else max(0, len(labels) - len(registered.split(".")))
+    tld = labels[-1] if labels else ""
+    subdomain = host[:-(len(registered) + 1)] if host.endswith("." + registered) else ""
     host_lower = host.lower()
     path_lower = path.lower()
     keyword_host = sum(keyword in host_lower for keyword in LISTS["keywords"])
     keyword_path = sum(keyword in path_lower for keyword in LISTS["keywords"])
-    ranked_domain = is_tranco_domain(host)
     brand_subdomain = any(
         brand in subdomain and not (brand in registered)
         for brand in LISTS["brands"]
@@ -123,12 +115,9 @@ def extract_features(url):
         float(len(host)),
         float(len(path)),
         float(len(query)),
-        ip,
         float(host.count(".")),
         float(num_subdomains),
         float("xn--" in host_lower),
-        float("@" in authority),
-        float(has_port),
         float(sum(c.isdigit() for c in host) / len(host)) if host else 0.0,
         float(host.count("-")),
         float(tld in LISTS["suspicious_tlds"]),
@@ -142,10 +131,7 @@ def extract_features(url):
         float(sum(c in special_chars for c in url)),
         float(sum(c.isdigit() for c in url) / url_length) if url_length else 0.0,
         float(sum(c.isascii() and c.isalpha() for c in url) / url_length) if url_length else 0.0,
-        float("//" in path),
         float(shortener),
         float(entropy(host)),
         float(entropy(path)),
-        float(ranked_domain),
-        float(ranked_domain and keyword_path > 0),
     ]

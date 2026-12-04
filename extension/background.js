@@ -1,13 +1,21 @@
-import {extractFeatures} from "./features.js";
-import {loadModel, score, verdict} from "./model.js";
+import {extractFeatures, isIpHost, isTrancoDomain, parseUrl} from "./features.js";
+import {explain, loadModel, score, verdict} from "./model.js";
 import {isTrustedHost} from "./site-preferences.js";
+import {getDomain} from "./vendor/tldts.js";
 
+// The extension package stores these resources locally.
+// chrome.runtime.getURL turns a relative path into an extension URL, for example
+// "chrome-extension://<extension-id>/allowlist.json".
 const ALLOWLIST_URL = chrome.runtime.getURL("allowlist.json");
 const TRANCO_DOMAINS_URL = chrome.runtime.getURL("tranco_domains.txt");
+
+// These variables cache loaded data so it is reused across tab analyses.
 let allowlist;
 let trancoDomains;
 
 async function getAllowlist() {
+  // Example allowlist format: { domains: ["example.com", "google.com"] }.
+  // Return the cached value when an earlier tab analysis already loaded it.
   if (allowlist) return allowlist;
   const response = await fetch(ALLOWLIST_URL);
   if (!response.ok) throw new Error("Allowlist could not be loaded");
@@ -16,6 +24,8 @@ async function getAllowlist() {
 }
 
 async function getTrancoDomains() {
+  // Convert the newline-separated text file into a Set for fast domain lookups.
+  // Example: "google.com\nmicrosoft.com\n" becomes ["google.com", "microsoft.com"].
   if (trancoDomains) return trancoDomains;
   const response = await fetch(TRANCO_DOMAINS_URL);
   if (!response.ok) throw new Error("Tranco domain list could not be loaded");
@@ -25,44 +35,48 @@ async function getTrancoDomains() {
   return trancoDomains;
 }
 
-function registeredDomain(host) {
-  const labels = host.toLowerCase().replace(/\.$/, "").split(".");
-  return labels.length >= 2 ? labels.slice(-2).join(".") : host;
-}
-
-function reasons(url, features) {
-  const found = [];
-  if (features[4]) found.push("IP address used as host");
-  if (features[8]) found.push("@ character in authority");
-  if (features[7]) found.push("Punycode host");
-  if (features[6] >= 3) found.push("Many subdomains");
-  if (features[12]) found.push("Suspicious top-level domain");
-  if (features[14]) found.push("Suspicious keyword in host");
-  if (!new URL(url).protocol.startsWith("https")) found.push("Not using HTTPS");
-  return found.slice(0, 3);
+function reasons(url, features, model) {
+  const parsed = parseUrl(url);
+  const found = explain(features, model);
+  if (isIpHost(parsed.host)) found.push("is_ip_host");
+  if (parsed.authority.includes("@")) found.push("has_at_symbol");
+  if (parsed.hasPort) found.push("has_port");
+  if (parsed.path.includes("//")) found.push("has_double_slash_in_path");
+  if (parsed.scheme !== "https") found.push("is_https");
+  return [...new Set(found)].slice(0, 3);
 }
 
 async function analyze(tabId, url) {
+  // Only web HTTP and HTTPS pages can be meaningfully analyzed.
+  // Example: "chrome://extensions" is ignored by this guard.
   if (!/^https?:/i.test(url)) return;
   let result;
   try {
     const parsed = new URL(url);
     const allowed = await getAllowlist();
     const {trustedHosts} = await chrome.storage.local.get("trustedHosts");
-    const domain = registeredDomain(parsed.hostname);
+    const domain = getDomain(parsed.hostname) || parsed.hostname;
+    // A user-trusted site is always shown as safe on this device.
+    // Example: trusting "bank.example" bypasses the model for that hostname.
     if (isTrustedHost(parsed.hostname, trustedHosts)) {
       result = {url, score: 0, verdict: "safe", trusted: true, topReasons: ["Trusted by you on this device"]};
-    } else if (allowed.domains.includes(domain)) {
-      result = {url, score: 0, verdict: "safe", topReasons: ["Known allowlist domain"]};
+    // Known domains are also treated as safe and do not need model scoring.
+    } else if (isTrancoDomain(parsed.hostname, await getTrancoDomains()) || allowed.domains.includes(domain)) {
+      result = {url, score: 0, verdict: "safe", topReasons: ["Known popular domain"]};
     } else {
+      // All other URLs are converted to features, scored, and assigned a verdict.
+      // Example: a score above the model's danger threshold can produce "danger".
       const model = await loadModel();
-      const features = extractFeatures(url, await getTrancoDomains());
+      const features = extractFeatures(url);
       const value = score(features, model);
-      result = {url, score:value, verdict:verdict(value, model), topReasons:reasons(url, features)};
+      result = {url, score:value, verdict:verdict(value, model), topReasons:reasons(url, features, model)};
     }
   } catch (_) {
+    // Model or storage failures are reported as unknown rather than as unsafe.
     result = {url, score:null, verdict:"unknown", topReasons:["Analysis unavailable"]};
   }
+  // Store the result for the popup and update the visual indicator on this tab.
+  // Example: a danger verdict shows a red icon and a cross badge.
   await chrome.storage.session.set({[`tab_${tabId}`]: result});
   const colors = {safe:"#2e7d32", warn:"#f9a825", danger:"#c62828", unknown:"#757575"};
   const text = {safe:"✓", warn:"!", danger:"✕", unknown:"?"};
@@ -77,14 +91,25 @@ async function analyze(tabId, url) {
   }});
 }
 
+// Navigation: analyze the main frame after navigation starts.
+// Example: opening "https://example.com" runs analysis for that tab.
 chrome.webNavigation.onCommitted.addListener(details => {
   if (details.frameId === 0) analyze(details.tabId, details.url).catch(()=>{});
 });
+
+// Tab activation: analyze the tab when it becomes the active tab.
 chrome.tabs.onActivated.addListener(({tabId}) => chrome.tabs.get(tabId).then(tab => analyze(tabId, tab.url)).catch(()=>{}));
+
+// URL update: re-run analysis when a tab navigates to a new URL.
+// Example: changing "/page1" to "/page2" in the same tab updates the result.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url) analyze(tabId, changeInfo.url).catch(()=>{});
 });
+
+// Cleanup: remove the tab's cached result after the tab closes.
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(`tab_${tabId}`));
+
+// Preference change: refresh every open tab after trustedHosts is edited.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.trustedHosts) return;
   chrome.tabs.query({}).then(tabs => Promise.all(tabs

@@ -8,6 +8,7 @@ from sklearn.model_selection import GroupShuffleSplit
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data" / "processed"
 source = PROCESSED / "dataset.csv"
+TLD_EXTRACT = tldextract.TLDExtract(suffix_list_urls=())
 
 if not source.exists():
     raise SystemExit("dataset.csv missing; run collect_data.py and clean_data.py first")
@@ -20,7 +21,7 @@ frame = frame.drop_duplicates("url")
 def registered_domain(url):
     import urllib.parse
     host = urllib.parse.urlsplit(url).hostname or ""
-    parts = tldextract.extract(host)
+    parts = TLD_EXTRACT(host)
     return parts.top_domain_under_public_suffix or host
 
 frame["domain"] = frame["url"].map(registered_domain)

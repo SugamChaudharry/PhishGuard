@@ -15,14 +15,14 @@ TRANCO_LIMIT = 100_000
 SAFE_PATHS = (
     "/",
     "/about",
+    "/contact",
     "/help",
-    "/search?q=home",
+    "/admissions",
+    "/programs",
+    "/services",
+    "/courses",
+    "/news",
     "/products/item-12345",
-    "/category/home/garden",
-    "/search?q=books&page=2",
-    "/store/category/item",
-    "/account",
-    "/login",
 )
 
 rows = []
@@ -79,8 +79,9 @@ for path in tranco_archives[-1:]:
                 if domain:
                     tranco_domains.add(domain)
                     for host in (domain, f"www.{domain}"):
-                        for safe_path in SAFE_PATHS:
-                            rows.append((f"https://{host}{safe_path}", 0))
+                        for index, safe_path in enumerate(SAFE_PATHS):
+                            scheme = "http" if index in (2, 7) else "https"
+                            rows.append((f"{scheme}://{host}{safe_path}", 0))
                 if before >= TRANCO_LIMIT:
                     break
     stats[path.name] = {"before":before, "class":0, "domain_limit":TRANCO_LIMIT}

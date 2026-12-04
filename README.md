@@ -26,10 +26,12 @@ python ml/make_golden.py
 ```
 
 The ML pipeline does not open or fetch suspicious URLs.
+`collect_data.py` retrieves OpenPhish and Tranco data; PhishTank collection
+also runs when `PHISHTANK_API_KEY` is configured.
 It uses the top 100,000 Tranco domains as weakly labeled benign examples,
-with a few common URL shapes generated locally, and adds ranked-domain
-membership as a model feature. A popularity ranking is not a safety guarantee;
-it is a risk signal, not an allowlist.
+with common URL paths generated locally and additional non-Tranco benign
+examples. Tranco membership is excluded from model features and used only as a
+local known-popular-domain allowlist; popularity is not a safety guarantee.
 
 ## Load in Chrome or Edge
 

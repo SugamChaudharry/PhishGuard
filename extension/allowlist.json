@@ -1,1 +1,4 @@
-{"domains":["google.com","youtube.com","microsoft.com","apple.com","amazon.com","wikipedia.org","github.com","facebook.com","instagram.com","paypal.com","x.com","linkedin.com","reddit.com","netflix.com","stackoverflow.com","cloudflare.com"]}
+{
+  "_comment": "Known safe domains. Example: google.com is checked before model scoring.",
+  "domains": ["google.com","youtube.com","microsoft.com","apple.com","amazon.com","wikipedia.org","github.com","facebook.com","instagram.com","paypal.com","x.com","linkedin.com","reddit.com","netflix.com","stackoverflow.com","cloudflare.com"]
+}

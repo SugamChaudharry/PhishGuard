@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import random
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,15 +32,21 @@ SAFE_DOMAINS = [
     "github.com","facebook.com","instagram.com","paypal.com","x.com","linkedin.com",
     "reddit.com","netflix.com","stackoverflow.com","cloudflare.com","mozilla.org",
     "w3.org","ietf.org","python.org","nodejs.org","ubuntu.com","debian.org","archlinux.org",
+    "gla.ac.in","iitd.ac.in","iitb.ac.in","iisc.ac.in","niser.ac.in","iiitd.ac.in",
+    "india.gov.in","uidai.gov.in","rbi.org.in","ncert.nic.in",
+    "mit.edu","harvard.edu","stanford.edu","sbi.co.in","irctc.co.in","example.org",
+    "chumbak.com","faballey.com","thehosteller.com","boheco.com",
 ]
+SAFE_PATHS = (
+    "/", "/about", "/contact", "/help", "/admissions", "/programs",
+    "/services", "/courses", "/news", "/products",
+)
 safe_lines = []
+path_rng = random.Random(42)
 for domain in SAFE_DOMAINS:
-    safe_lines.extend([
-        f"https://{domain}",
-        f"https://www.{domain}",
-        f"https://{domain}/",
-        f"https://{domain}/about",
-    ])
+    for path in path_rng.sample(SAFE_PATHS, 6):
+        scheme = "http" if path_rng.random() < 0.25 else "https"
+        safe_lines.append(f"{scheme}://{domain}{path}")
 save_lines("safe_seed", safe_lines)
 try:
     response = fetch("https://openphish.com/feed.txt")
