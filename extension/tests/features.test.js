@@ -12,7 +12,7 @@ const rankedDomain = trancoDomains.values().next().value;
 assert.ok(rankedDomain);
 assert.equal(isTrancoDomain(`www.${rankedDomain}`, trancoDomains), true);
 assert.equal(isTrancoDomain("unranked.example.test", trancoDomains), false);
-assert.equal(FEATURE_NAMES.length, 23);
+assert.equal(FEATURE_NAMES.length, 27);
 assert.equal(registeredDomain("www.gla.ac.in"), "gla.ac.in");
 assert.equal(extractFeatures("https://www.gla.ac.in/")[5], 1);
 for (const item of golden) {

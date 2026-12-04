@@ -28,10 +28,19 @@ python ml/make_golden.py
 The ML pipeline does not open or fetch suspicious URLs.
 `collect_data.py` retrieves OpenPhish and Tranco data; PhishTank collection
 also runs when `PHISHTANK_API_KEY` is configured.
-It uses the top 100,000 Tranco domains as weakly labeled benign examples,
+It uses up to 20,000 Tranco domains as weakly labeled benign examples,
 with common URL paths generated locally and additional non-Tranco benign
 examples. Tranco membership is excluded from model features and used only as a
-local known-popular-domain allowlist; popularity is not a safety guarantee.
+weakly labeled benign examples; popularity is not a safety guarantee and is
+not used as a browser-side bypass.
+
+## Detection
+
+PhishGuard uses exact normalized URL hashes from a locally bundled phishing
+threat database before machine-learning analysis. A confirmed match always
+shows High risk. URLs not in the threat database are scored on-device with a
+27-feature logistic-regression model. The model output is a raw, uncalibrated
+risk score, not a guarantee or a real-world probability.
 
 ## Load in Chrome or Edge
 

@@ -41,12 +41,12 @@
       "class": 0
     },
     "tranco_20261204T075537Z.csv.zip": {
-      "before": 100000,
+      "before": 20000,
       "class": 0,
-      "domain_limit": 100000
+      "domain_limit": 20000
     }
   },
-  "rows": 2000714,
+  "rows": 400800,
   "phishing": 600,
-  "safe": 2000114
+  "safe": 400200
 }

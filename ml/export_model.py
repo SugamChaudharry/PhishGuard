@@ -16,7 +16,8 @@ lr = model.named_steps["lr"]
 scale = model.named_steps["scale"]
 payload = {
     "type":"logistic_regression",
-    "version":"0.1.0",
+    "version":"0.2.0",
+    "feature_schema_version":2,
     "trained_at":datetime.now(timezone.utc).isoformat(),
     "feature_order":FEATURE_NAMES,
     "mean":[float(v) for v in scale.mean_],

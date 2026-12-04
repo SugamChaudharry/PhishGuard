@@ -3,7 +3,7 @@ from ml.features import extract_features, FEATURE_NAMES, parse_url, registered_d
 
 def test_feature_order_and_length():
     values = extract_features("https://example.com/login")
-    assert len(values) == len(FEATURE_NAMES) == 23
+    assert len(values) == len(FEATURE_NAMES) == 27
 
 
 def test_registered_domain_uses_public_suffix_rules():

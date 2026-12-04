@@ -16,16 +16,18 @@ const trustToggle = document.querySelector("#trust-toggle");
 const trustDescription = document.querySelector("#trust-description");
 const trustStatus = document.querySelector("#trust-status");
 const themeToggle = document.querySelector("#theme-toggle");
+const detectionSource = document.querySelector("#detection-source");
+const threatFreshness = document.querySelector("#threat-freshness");
 let currentTabId;
 let currentHostname = "";
 
-const labels = {safe:"Likely safe",warn:"Use caution",danger:"Suspicious URL",unknown:"Unable to analyze"};
+const labels = {safe:"No strong warning signals",warn:"Use caution",danger:"High risk",unknown:"Unable to analyze"};
 // Labels and icons translate internal verdict values into user-facing UI text.
 // Example: the internal "danger" verdict is shown as "Suspicious URL" with "×".
 const details = {
   safe:"No strong URL warning signals were found.",
-  warn:"This URL has signals worth checking.",
-  danger:"Several signals make this URL look risky.",
+  warn:"The model found suspicious URL patterns.",
+  danger:"Confirmed threat data or an elevated model risk score.",
   unknown:"The URL could not be checked right now."
 };
 const icons = {safe:"✓",warn:"!",danger:"×",unknown:"?"};
@@ -97,7 +99,9 @@ function renderState(state) {
     detail.textContent = "Open an HTTP or HTTPS page to check its URL.";
     icon.textContent = "?";
     score.textContent = "--";
-    scoreNote.textContent = "A score appears after analysis.";
+    scoreNote.textContent = "A risk score appears after analysis.";
+    detectionSource.textContent = "Analysis source is unavailable.";
+    threatFreshness.textContent = "";
     scoreTrack.setAttribute("aria-valuenow", "0");
     scoreFill.style.width = "0%";
     setReasons([]);
@@ -113,17 +117,28 @@ function renderState(state) {
   if (typeof state.score === "number") {
     const percent = Math.max(0, Math.min(99, Math.round(state.score * 100)));
     score.textContent = `${percent}%`;
-    scoreNote.textContent = "Lower scores indicate fewer warning signals.";
+    scoreNote.textContent = "Uncalibrated model risk score.";
     scoreTrack.setAttribute("aria-valuenow", String(percent));
     scoreFill.style.width = `${percent}%`;
   } else {
     score.textContent = "--";
-    scoreNote.textContent = "A score is unavailable for this check.";
+    scoreNote.textContent = "Model risk score unavailable.";
     scoreTrack.setAttribute("aria-valuenow", "0");
     scoreFill.style.width = "0%";
   }
 
   setReasons(Array.isArray(state.topReasons) ? state.topReasons : []);
+  const sourceLabels = {
+    threat_intelligence:"Threat intelligence",
+    machine_learning:"Machine-learning URL analysis",
+    unavailable:"Analysis unavailable"
+  };
+  detectionSource.textContent = sourceLabels[state.detectionSource] || "Machine-learning URL analysis";
+  if (state.iocGeneratedAt) {
+    threatFreshness.textContent = `Threat feed generated ${new Date(state.iocGeneratedAt).toLocaleString()}`;
+  } else {
+    threatFreshness.textContent = "Threat feed status not available";
+  }
 }
 
 async function render() {
@@ -149,7 +164,7 @@ async function render() {
   trustToggle.dataset.trusted = String(trusted);
   trustToggle.textContent = trusted ? "Remove trust" : "Trust site";
   trustDescription.textContent = currentHostname
-    ? "Skips warnings for this exact hostname on this device."
+    ? "Skips ML-only warnings for this exact hostname. Confirmed threat matches are never suppressed."
     : "Open an HTTP or HTTPS website to manage trust.";
 
   if (typeof currentTabId !== "number") {

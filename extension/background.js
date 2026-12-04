@@ -1,39 +1,10 @@
-import {extractFeatures, isIpHost, isTrancoDomain, parseUrl} from "./features.js";
-import {explain, loadModel, score, verdict} from "./model.js";
+import {extractFeatures, isIpHost, parseUrl} from "./features.js";
+import {explain, loadModel, score} from "./model.js";
 import {isTrustedHost} from "./site-preferences.js";
-import {getDomain} from "./vendor/tldts.js";
+import {findThreatMatch} from "./threat-intel.js";
+import {makeDecision} from "./decision.js";
 
-// The extension package stores these resources locally.
-// chrome.runtime.getURL turns a relative path into an extension URL, for example
-// "chrome-extension://<extension-id>/allowlist.json".
-const ALLOWLIST_URL = chrome.runtime.getURL("allowlist.json");
-const TRANCO_DOMAINS_URL = chrome.runtime.getURL("tranco_domains.txt");
-
-// These variables cache loaded data so it is reused across tab analyses.
-let allowlist;
-let trancoDomains;
-
-async function getAllowlist() {
-  // Example allowlist format: { domains: ["example.com", "google.com"] }.
-  // Return the cached value when an earlier tab analysis already loaded it.
-  if (allowlist) return allowlist;
-  const response = await fetch(ALLOWLIST_URL);
-  if (!response.ok) throw new Error("Allowlist could not be loaded");
-  allowlist = await response.json();
-  return allowlist;
-}
-
-async function getTrancoDomains() {
-  // Convert the newline-separated text file into a Set for fast domain lookups.
-  // Example: "google.com\nmicrosoft.com\n" becomes ["google.com", "microsoft.com"].
-  if (trancoDomains) return trancoDomains;
-  const response = await fetch(TRANCO_DOMAINS_URL);
-  if (!response.ok) throw new Error("Tranco domain list could not be loaded");
-  const contents = await response.text();
-  trancoDomains = new Set(contents.split(/\r?\n/).filter(Boolean));
-  if (trancoDomains.size === 0) throw new Error("Tranco domain list is empty");
-  return trancoDomains;
-}
+const analysisVersions = new Map();
 
 function reasons(url, features, model) {
   const parsed = parseUrl(url);
@@ -50,31 +21,37 @@ async function analyze(tabId, url) {
   // Only web HTTP and HTTPS pages can be meaningfully analyzed.
   // Example: "chrome://extensions" is ignored by this guard.
   if (!/^https?:/i.test(url)) return;
+  const version = (analysisVersions.get(tabId) || 0) + 1;
+  analysisVersions.set(tabId, version);
   let result;
   try {
-    const parsed = new URL(url);
-    const allowed = await getAllowlist();
     const {trustedHosts} = await chrome.storage.local.get("trustedHosts");
-    const domain = getDomain(parsed.hostname) || parsed.hostname;
-    // A user-trusted site is always shown as safe on this device.
-    // Example: trusting "bank.example" bypasses the model for that hostname.
-    if (isTrustedHost(parsed.hostname, trustedHosts)) {
-      result = {url, score: 0, verdict: "safe", trusted: true, topReasons: ["Trusted by you on this device"]};
-    // Known domains are also treated as safe and do not need model scoring.
-    } else if (isTrancoDomain(parsed.hostname, await getTrancoDomains()) || allowed.domains.includes(domain)) {
-      result = {url, score: 0, verdict: "safe", topReasons: ["Known popular domain"]};
-    } else {
-      // All other URLs are converted to features, scored, and assigned a verdict.
-      // Example: a score above the model's danger threshold can produce "danger".
+    const parsed = new URL(url);
+    const trusted = isTrustedHost(parsed.hostname, trustedHosts);
+    const iocMatch = await findThreatMatch(url);
+    let model = null;
+    let modelScore = null;
+    let modelAvailable = false;
+    try {
       const model = await loadModel();
       const features = extractFeatures(url);
-      const value = score(features, model);
-      result = {url, score:value, verdict:verdict(value, model), topReasons:reasons(url, features, model)};
-    }
+      modelScore = score(features, model);
+      modelAvailable = true;
+    } catch (_) {}
+    const decision = makeDecision({iocMatch, modelAvailable, modelScore, model: modelAvailable ? await loadModel() : null, trusted});
+    result = {
+      url,
+      score:decision.score,
+      verdict:decision.verdict,
+      detectionSource:decision.detectionSource,
+      iocGeneratedAt:iocMatch?.generatedAt || null,
+      trusted,
+      topReasons:iocMatch ? decision.topReasons : (modelAvailable ? reasons(url, extractFeatures(url), await loadModel()) : decision.topReasons)
+    };
   } catch (_) {
-    // Model or storage failures are reported as unknown rather than as unsafe.
-    result = {url, score:null, verdict:"unknown", topReasons:["Analysis unavailable"]};
+    result = {url, score:null, verdict:"unknown", detectionSource:"unavailable", topReasons:["Analysis unavailable"]};
   }
+  if (analysisVersions.get(tabId) !== version) return;
   // Store the result for the popup and update the visual indicator on this tab.
   // Example: a danger verdict shows a red icon and a cross badge.
   await chrome.storage.session.set({[`tab_${tabId}`]: result});
@@ -108,6 +85,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 // Cleanup: remove the tab's cached result after the tab closes.
 chrome.tabs.onRemoved.addListener(tabId => chrome.storage.session.remove(`tab_${tabId}`));
+chrome.tabs.onRemoved.addListener(tabId => analysisVersions.delete(tabId));
 
 // Preference change: refresh every open tab after trustedHosts is edited.
 chrome.storage.onChanged.addListener((changes, area) => {

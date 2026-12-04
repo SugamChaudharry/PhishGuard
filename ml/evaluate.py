@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, average_precision_score, confusion_matrix
 
 from ml.features import extract_features
 
@@ -30,6 +30,9 @@ metrics = {
     "recall":float(recall_score(y_test,predicted,zero_division=0)),
     "f1":float(f1_score(y_test,predicted,zero_division=0)),
     "roc_auc":float(roc_auc_score(y_test,scores)),
+    "pr_auc":float(average_precision_score(y_test,scores)),
+    "test_samples":int(len(test)),
+    "unique_test_domains":int(test["domain"].nunique()) if "domain" in test else int(test["url"].nunique()),
     "false_positive_rate":float(fp/(fp+tn)) if fp+tn else 0.0,
     "warning_rate":float(warnings.mean()),
     "warning_false_positive_rate":float(warnings[y_test == 0].mean()) if (y_test == 0).any() else 0.0,

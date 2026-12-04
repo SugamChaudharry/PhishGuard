@@ -1,41 +1,24 @@
 # Accuracy Report
 
-## Dataset
+## Current rebuilt dataset
 
-The first run used:
+The 27-feature model was trained with domain-separated train, validation, and
+test splits. The current test set has 60,022 samples. Metrics are available in
+`ml/artifacts/test_metrics.json` and are not production guarantees.
 
-- 300 OpenPhish URLs.
-- 96 hand-selected seed URLs for known safe domains.
-- Tranco download failed because DNS resolution was unavailable.
-- PhishTank was skipped because `PHISHTANK_API_KEY` was unset.
+Current reported values include:
 
-The processed dataset contains 396 rows. The test metrics below are from a domain-split test set containing 24 rows. They are not a production accuracy estimate.
+- Accuracy: 99.935%
+- Precision: 26.923%
+- Recall: 25.926%
+- F1: 26.415%
+- ROC-AUC: 94.449%
+- PR-AUC: 29.275%
+- False-positive rate: 0.0317%
 
-## Test-set metrics
+The test confusion matrix is `[[59976, 19], [20, 7]]`.
 
-| Metric | Value |
-|---|---:|
-| Accuracy | 100% |
-| Precision | 100% |
-| Recall | 100% |
-| F1 | 100% |
-| ROC-AUC | 100% |
-| False-positive rate | 0% |
-
-Confusion matrix:
-
-```text
-          predicted safe  predicted phishing
-safe                   8                    0
-phishing               0                   16
-```
-
-The validation threshold for red was 0.05 and yellow was 0.05. These unusually strong-looking metrics come from a tiny, limited dataset and seed-only safe examples. Do not interpret them as production performance.
-
-## Limitations
-
-- Brand-new domains and short-lived hosting have little or no training evidence.
-- Small, mixed distributions can make URL-only lexical features misleading.
-- Domain grouping limits leakage but the small data size makes estimates unstable.
-- The model should not be treated as proof that a page is safe or malicious.
-- OpenPhish, Tranco, and Kaggle sources should be expanded before real use.
+These metrics are stronger in aggregate than the original 396-row report, but
+the low positive-test counts make recall and precision estimates unstable.
+Confirmed threat indicators are evaluated separately and must not be counted as
+ML predictions.

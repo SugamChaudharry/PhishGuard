@@ -8,7 +8,8 @@ export const FEATURE_NAMES = [
   "is_suspicious_tld","is_https","suspicious_keyword_host_count",
   "suspicious_keyword_path_count","brand_mismatch_subdomain","brand_mismatch_path",
   "num_slashes","num_params","num_special_chars","digit_ratio","letter_ratio",
-  "is_shortener","host_entropy","path_entropy"
+  "is_shortener","host_entropy","path_entropy",
+  "is_ip_host","has_at_symbol","has_port","has_double_slash_in_path"
 ];
 
 export const LISTS = {
@@ -99,7 +100,7 @@ export function isTrancoDomain(host, trancoDomains) {
 export function extractFeatures(input) {
   // Produce a fixed-length numeric feature array in the same order as FEATURE_NAMES.
   // Example: extractFeatures("https://example.com/login") is ready for model.score().
-  const {url, scheme, host, path, query} = parseUrl(input);
+  const {url, scheme, authority, host, path, query, hasPort} = parseUrl(input);
   const labels = host.split(".").filter(Boolean);
   const ip = isIpHost(host) ? 1 : 0;
   const registered = registeredDomain(host);
@@ -132,6 +133,8 @@ export function extractFeatures(input) {
     [...url].filter(char => specialChars.includes(char)).length,
     url.length ? digits / url.length : 0,
     url.length ? letters / url.length : 0,
-    shortener ? 1 : 0, entropy(host), entropy(path)
+    shortener ? 1 : 0, entropy(host), entropy(path),
+    ip, authority.includes("@") ? 1 : 0, hasPort ? 1 : 0,
+    path.includes("//") ? 1 : 0
   ];
 }

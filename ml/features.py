@@ -19,6 +19,8 @@ FEATURE_NAMES = [
     "brand_mismatch_path", "num_slashes", "num_params",
     "num_special_chars", "digit_ratio", "letter_ratio",
     "is_shortener", "host_entropy", "path_entropy",
+    "is_ip_host", "has_at_symbol", "has_port",
+    "has_double_slash_in_path",
 ]
 
 SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*):\/\/", re.I)
@@ -88,7 +90,7 @@ def registered_domain(host):
 
 
 def extract_features(url):
-    url, scheme, _, host, path, query = parse_url(url)
+    url, scheme, authority, host, path, query = parse_url(url)
     labels = [label for label in host.split(".") if label]
     ip = 1.0 if is_ip(host) else 0.0
     registered = registered_domain(host)
@@ -134,4 +136,8 @@ def extract_features(url):
         float(shortener),
         float(entropy(host)),
         float(entropy(path)),
+        ip,
+        float("@" in authority),
+        float(bool(re.search(r":\d+$", authority.rsplit("@", 1)[-1]))),
+        float("//" in path),
     ]

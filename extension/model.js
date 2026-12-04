@@ -4,14 +4,31 @@ export async function loadModel() {
   if (globalThis.__phishguardModel) return globalThis.__phishguardModel;
   const response = await fetch(chrome.runtime.getURL("model.json"));
   if (!response.ok) throw new Error("Model could not be loaded");
-  globalThis.__phishguardModel = await response.json();
-  return globalThis.__phishguardModel;
+  const model = await response.json();
+  validateModel(model);
+  globalThis.__phishguardModel = model;
+  return model;
+}
+
+export function validateModel(model) {
+  if (!model || model.type !== "logistic_regression") throw new Error("Unsupported model type");
+  if (model.feature_schema_version !== 2) throw new Error("Unsupported feature schema");
+  if (!Array.isArray(model.feature_order) || model.feature_order.length !== 27) {
+    throw new Error("Model feature count is incompatible");
+  }
+  for (const key of ["mean", "scale", "coef"]) {
+    if (!Array.isArray(model[key]) || model[key].length !== 27) throw new Error(`Invalid model ${key}`);
+  }
+  if (!model.thresholds || typeof model.thresholds.yellow !== "number" || typeof model.thresholds.red !== "number") {
+    throw new Error("Model thresholds are unavailable");
+  }
+  return true;
 }
 
 export function score(features, model) {
-  // Standardize every feature, multiply it by the trained coefficient, and apply
-  // the sigmoid function. The result is a probability between 0 and 1.
-  // Example: 0.02 is a low risk score and 0.95 is a high risk score.
+  // This is an uncalibrated logistic raw model risk score, not a real-world probability.
+  validateModel(model);
+  if (!Array.isArray(features) || features.length !== 27) throw new Error("Feature count is incompatible");
   if (model.type === "logistic_regression") {
     let z = model.intercept;
     for (let i = 0; i < features.length; i++) {

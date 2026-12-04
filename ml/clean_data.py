@@ -11,7 +11,7 @@ RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 EXTENSION = ROOT / "extension"
 PROCESSED.mkdir(parents=True, exist_ok=True)
-TRANCO_LIMIT = 100_000
+TRANCO_LIMIT = 20_000
 SAFE_PATHS = (
     "/",
     "/about",
@@ -134,9 +134,7 @@ for original, label in rows:
 deduped = {}
 for url, label in clean:
     try:
-        host = urlsplit(url).hostname or ""
-        path = urlsplit(url).path
-        key = (host, path)
+        key = url
         if key not in deduped:
             deduped[key] = (url, label)
     except Exception:
